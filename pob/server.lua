@@ -61,11 +61,15 @@ dofile("HeadlessWrapper.lua")
 starting = false
 io.read = rawRead
 local dkjson = require("dkjson")
-if not build or (mainObject and mainObject.promptMsg) then
-  local msg = tostring(mainObject and mainObject.promptMsg or table.concat(recent, "\n"))
-  msg = msg:gsub("%^%d", ""):gsub("%^x%x%x%x%x%x%x", "")
-  out:write("@@", dkjson.encode({ ready = false, error = msg }), "\n"); out:flush()
-  os.exit(1)
+local function mainObj() return __mainObject__ or mainObject or launch end
+do
+  local mo = mainObj()
+  if not build or (mo and mo.promptMsg) then
+    local msg = tostring(mo and mo.promptMsg or table.concat(recent, "\n"))
+    msg = msg:gsub("%^%d", ""):gsub("%^x%x%x%x%x%x%x", "")
+    out:write("@@", dkjson.encode({ ready = false, error = msg }), "\n"); out:flush()
+    os.exit(1)
+  end
 end
 
 local function enc(v) return dkjson.encode(v) end
@@ -105,11 +109,51 @@ local function makeItem(text)
   return nil
 end
 
+-- PoB2 1.0 replaced activeItemSet.useSecondWeaponSet (boolean) with activeItemSet.weaponSet (1/2/3),
+-- and GetSocketGroupWeaponSet() overrides activeItemSet.weaponSet when the main skill is restricted.
+-- When the user switches sets explicitly via useWeaponSet(n), pin env.weaponSet unless an internal
+-- cross-set pass already supplies override.weaponSet.
+local pinnedWeaponSet = nil
+local function wrapInitEnv()
+  local calcs = build and build.calcsTab and build.calcsTab.calcs
+  if not (calcs and calcs.initEnv) or calcs._pinnedWeaponSetWrapped then return end
+  local origInitEnv = calcs.initEnv
+  calcs.initEnv = function(b, mode, override, specEnv)
+    if pinnedWeaponSet and not (override and override.weaponSet) then
+      local ov = {}
+      if type(override) == "table" then
+        for k, v in pairs(override) do ov[k] = v end
+      end
+      ov.weaponSet = pinnedWeaponSet
+      return origInitEnv(b, mode, ov, specEnv)
+    end
+    return origInitEnv(b, mode, override, specEnv)
+  end
+  calcs._pinnedWeaponSetWrapped = true
+end
+wrapInitEnv()
+
+local function activeWeaponSet(set)
+  if set and set.weaponSet ~= nil then return tonumber(set.weaponSet) or 1 end
+  return (set and set.useSecondWeaponSet) and 2 or 1
+end
+local function setActiveWeaponSet(set, n)
+  if not set then return end
+  n = tonumber(n) or 1
+  if set.weaponSet ~= nil then set.weaponSet = n
+  else set.useSecondWeaponSet = (n == 2) end
+end
+local function weaponSlotName(base, ws)
+  if not base or not base:match("^Weapon [12]$") then return base end
+  if ws == 2 then return base .. " Swap"
+  elseif ws == 3 then return base .. " Set 3" end
+  return base
+end
+
 -- a build set to weapon set II keeps its active weapons in PoB's "Weapon 1 Swap"/"Weapon 2 Swap" slots
 local function pobSlot(name)
-  local set = build.itemsTab.activeItemSet
-  if name and name:match("^Weapon [12]$") and set and set.useSecondWeaponSet then return name .. " Swap" end
-  return name
+  local set = build.itemsTab and build.itemsTab.activeItemSet
+  return weaponSlotName(name, activeWeaponSet(set))
 end
 
 local SLOTS = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt" }
@@ -200,7 +244,7 @@ local function jewelSockets()
   return list
 end
 
--- what each of the two weapon sets wields, and how many set-only passives it spends
+-- what each of the weapon sets wields, and how many set-only passives it spends
 local function weaponSetsInfo()
   local function slotItem(name)
     local slot = build.itemsTab and build.itemsTab.slots and build.itemsTab.slots[name]
@@ -215,25 +259,33 @@ local function weaponSetsInfo()
     end
     return c
   end
-  return {
+  local sets = {
     { set = 1, main = slotItem("Weapon 1"), off = slotItem("Weapon 2"), points = points(1) },
     { set = 2, main = slotItem("Weapon 1 Swap"), off = slotItem("Weapon 2 Swap"), points = points(2) },
   }
+  local ok, count = pcall(function() return build.itemsTab and build.itemsTab.GetWeaponSetCount and build.itemsTab:GetWeaponSetCount() end)
+  if ok and tonumber(count) and tonumber(count) >= 3 then
+    sets[#sets + 1] = { set = 3, main = slotItem("Weapon 1 Set 3"), off = slotItem("Weapon 2 Set 3"), points = points(3) }
+  end
+  return sets
 end
 
 local function summary()
   local o = build.calcsTab.mainOutput
   local skill = build.mainSocketGroup and build.skillsTab.socketGroupList[build.mainSocketGroup]
   local set = build.itemsTab and build.itemsTab.activeItemSet
+  local wsNum = activeWeaponSet(set)
   local ws = nil
   pcall(function() ws = weaponSetsInfo() end)
   return {
     ok = true,
+    treeVersion = build.spec and build.spec.treeVersion or nil,
     className = build.spec and build.spec.curClassName, ascendancy = build.spec and build.spec.curAscendClassName,
     level = build.characterLevel,
     mainSkill = skill and skill.displayLabel or nil,
     -- with the second weapon set on, "Weapon 1" in gear above is really the swap weapon
-    weaponSwap = not not (set and set.useSecondWeaponSet),
+    weaponSwap = (wsNum == 2),
+    activeWeaponSet = wsNum,
     weaponSets = ws,
     stats = pick(o),
     gear = gearNames(),
@@ -258,6 +310,7 @@ local PLAYER_KEYS = {
   "FullDPS", "TotalDPS", "CombinedDPS", "TotalDotDPS", "AverageHit", "AverageDamage", "Speed", "CritChance", "CritMultiplier", "HitChance", "Accuracy",
   "Life", "LifeUnreserved", "LifeRegenRecovery", "EnergyShield", "EnergyShieldRecharge", "EnergyShieldRechargeDelay", "EnergyShieldRegenRecovery",
   "Mana", "ManaUnreserved", "ManaRegenRecovery", "Ward", "WardRechargeDelay",
+  "Guard", "sharedGuardAbsorb", "Nightguard", "ReservedNightguard", "UnreservedNightguard",
   "Spirit", "SpiritReserved", "SpiritUnreserved",
   "TotalEHP", "EHPSurvivalTime", "Armour", "Evasion", "EvadeChance", "PhysicalDamageReduction",
   "BlockChance", "BlockChanceMax", "SpellBlockChance", "DeflectChance", "DeflectionRating", "StunAvoidChance", "StunThreshold", "AilmentThreshold",
@@ -291,7 +344,7 @@ local function sheet()
   -- skills: every socket group with its gems (the main one marked)
   pcall(function()
     r.skills = {}
-    local activeSet = (build.itemsTab.activeItemSet and build.itemsTab.activeItemSet.useSecondWeaponSet) and 2 or 1
+    local activeSet = activeWeaponSet(build.itemsTab and build.itemsTab.activeItemSet)
     r.activeWeaponSet = activeSet
     for i, g in ipairs(build.skillsTab.socketGroupList or {}) do
       local gems = {}
@@ -312,7 +365,7 @@ local function sheet()
         end
       end
       if #gems > 0 then
-        -- PoE2 sockets a skill into a weapon slot, and a weapon slot belongs to one of the two
+        -- PoE2 sockets a skill into a weapon slot, and a weapon slot belongs to one of the
         -- weapon sets: only the active set's skills are calculated
         local slot = g.slot and build.itemsTab.slots and build.itemsTab.slots[g.slot]
         local wset = slot and slot.weaponSet or nil
@@ -323,20 +376,27 @@ local function sheet()
           keyGems[#keyGems + 1] = x.name
           if not x.support then activeGems[#activeGems + 1] = x.name end
         end
-        -- newer PoB keeps the per-skill weapon sets on the group itself (set1/set2
+        -- newer PoB keeps the per-skill weapon sets on the group itself (set1/set2/set3
         -- in the build XML). They are what the calculation uses, so report them;
         -- weaponSet (from the socketed weapon) is the older signal and still sent.
-        local native1, native2 = nil, nil
-        if g.set1 ~= nil or g.set2 ~= nil then
+        local native1, native2, native3 = nil, nil, nil
+        if g.set1 ~= nil or g.set2 ~= nil or g.set3 ~= nil then
           native1 = g.set1 == true
           native2 = g.set2 == true
+          if g.set3 ~= nil then native3 = g.set3 == true end
+        end
+        local inActive
+        if native1 ~= nil or native2 ~= nil or native3 ~= nil then
+          inActive = (g["set" .. activeSet] ~= false)
+        else
+          inActive = (not wset) or wset == activeSet
         end
         r.skills[#r.skills + 1] = {
           id = i, label = g.displayLabel or g.label, enabled = g.enabled ~= false, main = (i == build.mainSocketGroup),
           slot = g.slot, gems = gems,
           key = table.concat(#activeGems > 0 and activeGems or keyGems, "|"),
-          weaponSet = wset, inActiveSet = (not wset) or wset == activeSet,
-          set1 = native1, set2 = native2,
+          weaponSet = wset, inActiveSet = inActive,
+          set1 = native1, set2 = native2, set3 = native3,
           -- locked: the sets come from the weapon slot the skill is socketed in
           locked = (function()
             local ok, v = pcall(function() return build.skillsTab:IsSocketGroupWeaponSetLocked(g) end)
@@ -353,7 +413,7 @@ local function sheet()
     local key, asc, notables, points = {}, {}, {}, 0
     for _, node in pairs(build.spec.allocNodes or {}) do
       local t = node.type
-      if t ~= "ClassStart" and t ~= "AscendClassStart" then
+      if t ~= "ClassStart" and t ~= "AscendClassStart" and t ~= "OnlyImage" then
         if node.ascendancyName then
           if t == "Notable" or node.isNotable then asc[#asc + 1] = node.dn end
         else
@@ -369,7 +429,7 @@ local function sheet()
     local nodes = {}
     for _, node in pairs(build.spec.allocNodes or {}) do
       local t = node.type
-      if t ~= "ClassStart" and t ~= "AscendClassStart" and node.dn then
+      if t ~= "ClassStart" and t ~= "AscendClassStart" and t ~= "OnlyImage" and node.dn then
         local stats = {}
         for _, line in ipairs(node.sd or {}) do
           if type(line) == "string" and line ~= "" then stats[#stats + 1] = line end
@@ -404,10 +464,10 @@ local function evalItems(items)
         return { ok = true, slot = slot, before = pick(base), multi = multi }
       end
       local pslot = pobSlot(slot)
-      -- PoB empties the offhand itself for most two-handers, but not crossbows or quarterstaves
+      -- PoB empties the offhand itself for most two-handers, but not crossbows, quarterstaves or traps in older copies
       local off, offId
       local info = item.base and data.weaponTypeInfo[item.base.type]
-      if pslot:match("^Weapon 1") and info and not info.oneHand and (item.base.type == "Crossbow" or item.base.type == "Warstaff" or item.base.type == "Fishing Rod") then
+      if pslot:match("^Weapon 1") and info and not info.oneHand and (item.base.type == "Crossbow" or item.base.type == "Warstaff" or item.base.type == "Fishing Rod" or item.base.type == "Trap") then
         off = build.itemsTab.slots[pslot:gsub("^Weapon 1", "Weapon 2")]
         if off then offId = off.selItemId; off.selItemId = 0 end
       end
@@ -428,7 +488,8 @@ end
 local function genQuery(req)
   local slot = build.itemsTab.slots[pobSlot(req.slot)]
   if not slot then return { ok = false, error = "unknown slot " .. tostring(req.slot) } end
-  local gen = new("TradeQueryGenerator", { itemsTab = build.itemsTab })
+  local okGen, gen = pcall(new, "TradeQueryGenerator", { itemsTab = build.itemsTab })
+  if not okGen or not gen then gen = new("TradeQueryGenerator"):TradeQueryGenerator({ itemsTab = build.itemsTab }) end
   local result, err
   gen.requesterCallback = function(_, q, e) result = q; err = e end
   gen.requesterContext = {}
@@ -614,19 +675,19 @@ local function passivetree()
   local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
   for _, id in ipairs(ids) do
     local n = tree.nodes[id] or tree.nodes[tostring(id)]
-    if n and n.x and n.y then
+    if n and n.x and n.y and n.type ~= "OnlyImage" then
       local flags = 0
       if n.isNotable or n.type == "Notable" then flags = flags + 1 end
       if n.type == "Keystone" then flags = flags + 2 end
       if n.ascendancyName then flags = flags + 4 end
       if spec.allocNodes[id] or spec.allocNodes[tostring(id)] then flags = flags + 8 end
       if n.isJewelSocket then flags = flags + 16 end
-      -- passive points spent per weapon set: 0 = both sets, 1 = set 1, 2 = set 2
+      -- passive points spent per weapon set: 0 = both sets, 1 = set 1, 2 = set 2, 3 = set 3
       local mode = tonumber((spec.nodes[id] or spec.nodes[tostring(id)] or {}).allocMode) or 0
-      if mode == 1 then flags = flags + 32 elseif mode == 2 then flags = flags + 64 end
+      if mode == 1 then flags = flags + 32 elseif mode == 2 then flags = flags + 64 elseif mode == 3 then flags = flags + 128 end
       local stats = {}
       for _, line in ipairs(n.sd or n.stats or {}) do if type(line) == "string" and line ~= "" then stats[#stats + 1] = line end end
-      nodes[#nodes + 1] = { id, n.x, n.y, n.name or "", flags, n.ascendancyName or "", stats }
+      nodes[#nodes + 1] = { id, n.x, n.y, n.dn or n.name or "", flags, n.ascendancyName or "", stats }
       if n.x < minX then minX = n.x end
       if n.y < minY then minY = n.y end
       if n.x > maxX then maxX = n.x end
@@ -634,8 +695,9 @@ local function passivetree()
       for _, c in ipairs(n.connections or {}) do
         local other = tonumber(c.id)
         if other then
-          local a, b = math.min(id, other), math.max(id, other)
-          if tree.nodes[other] or tree.nodes[tostring(other)] then
+          local on = tree.nodes[other] or tree.nodes[tostring(other)]
+          if on and on.type ~= "OnlyImage" then
+            local a, b = math.min(id, other), math.max(id, other)
             local key = a .. ":" .. b
             if not seen[key] then seen[key] = true; edges[#edges + 1] = { a, b } end
           end
@@ -959,7 +1021,7 @@ local function skillSources(index, stat, wantSet)
   local calc = tab.calcs
   local prevSkill = tab.input and tab.input.skill_number
   local itemSet = build.itemsTab and build.itemsTab.activeItemSet
-  local curSet = (itemSet and itemSet.useSecondWeaponSet) and 2 or 1
+  local curSet = activeWeaponSet(itemSet)
   local function setPoints(n)
     local c = 0
     for _, node in pairs((build.spec and build.spec.allocNodes) or {}) do
@@ -980,7 +1042,7 @@ local function skillSources(index, stat, wantSet)
     r.skill = env.player.mainSkill and env.player.mainSkill.activeEffect
       and env.player.mainSkill.activeEffect.grantedEffect and env.player.mainSkill.activeEffect.grantedEffect.name or nil
     r.main = (index == (prevSkill or 1))
-    local used = (itemSet and itemSet.useSecondWeaponSet) and 2 or 1
+    local used = activeWeaponSet(itemSet)
     local function itemName(slotName)
       local slot = build.itemsTab and build.itemsTab.slots and build.itemsTab.slots[slotName]
       local item = slot and slot.selItemId and build.itemsTab.items[slot.selItemId]
@@ -989,19 +1051,23 @@ local function skillSources(index, stat, wantSet)
     r.weaponSet = used
     r.awakeSet = curSet
     r.switched = used ~= curSet
-    r.weapons = { main = itemName(used == 2 and "Weapon 1 Swap" or "Weapon 1"), off = itemName(used == 2 and "Weapon 2 Swap" or "Weapon 2") }
+    r.weapons = { main = itemName(weaponSlotName("Weapon 1", used)), off = itemName(weaponSlotName("Weapon 2", used)) }
     r.setPoints = setPoints(used)
     return r
   end
   local function onSet(n, fn)
     if not n or not itemSet or n == curSet then return fn() end
-    itemSet.useSecondWeaponSet = (n == 2)
+    local prevPin = pinnedWeaponSet
+    pinnedWeaponSet = n
+    wrapInitEnv()
+    setActiveWeaponSet(itemSet, n)
     build.buildFlag = true
     local ok, res = pcall(function()
       if tab.input then tab.input.skill_number = index end
       return fn(buildCalcs())
     end)
-    itemSet.useSecondWeaponSet = (curSet == 2)
+    pinnedWeaponSet = prevPin
+    setActiveWeaponSet(itemSet, curSet)
     build.buildFlag = true
     if tab.input and prevSkill then tab.input.skill_number = prevSkill end
     pcall(buildCalcs)
@@ -1187,7 +1253,10 @@ end
 local function useWeaponSet(n)
   local set = build.itemsTab and build.itemsTab.activeItemSet
   if not set then return { ok = false, error = "this build has no weapon sets" } end
-  set.useSecondWeaponSet = (n == 2)
+  n = tonumber(n) or 1
+  pinnedWeaponSet = n
+  wrapInitEnv()
+  setActiveWeaponSet(set, n)
   build.buildFlag = true
   -- "MAIN" is the pass that fills the sheet's numbers (life, resistances, the main skill's damage);
   -- "CALCS" only fills the Calcs tab's own output
@@ -1203,6 +1272,7 @@ end
 -- T1. Groups are returned sorted by name, tiers from best (T1) to worst.
 local TIER_KINDS = {
   Item = true, Flask = true, Charm = true, Jewel = true, IncursionLimb = true,
+  ["Prospero's Coin"] = true,
   Corruption = true, Runes = true, Exclusive = true, Desecrated = true,
 }
 
@@ -1281,13 +1351,27 @@ local function searchNodes(req)
     local nextCur = {}
     for _, id in ipairs(cur) do
       local node = tree.nodes[id] or tree.nodes[tostring(id)]
-      for _, c in ipairs((node and node.connections) or {}) do
-        local other = tonumber(c.id)
-        if other and not seen[other] then
-          seen[other] = true
-          parent[other] = id
-          if spec.allocNodes[other] then cost[other] = spent; nextCur[#nextCur + 1] = other
-          else cost[other] = spent + 1; nxt[#nxt + 1] = other end
+      local links = node and node.linkedId
+      if links then
+        for _, other in ipairs(links) do
+          other = tonumber(other)
+          local on = other and (tree.nodes[other] or tree.nodes[tostring(other)])
+          if other and on and on.type ~= "OnlyImage" and (on.type ~= "ClassStart" or spec.allocNodes[other]) and not seen[other] then
+            seen[other] = true
+            parent[other] = id
+            if spec.allocNodes[other] then cost[other] = spent; nextCur[#nextCur + 1] = other
+            else cost[other] = spent + 1; nxt[#nxt + 1] = other end
+          end
+        end
+      else
+        for _, c in ipairs((node and node.connections) or {}) do
+          local other = tonumber(c.id)
+          if other and not seen[other] then
+            seen[other] = true
+            parent[other] = id
+            if spec.allocNodes[other] then cost[other] = spent; nextCur[#nextCur + 1] = other
+            else cost[other] = spent + 1; nxt[#nxt + 1] = other end
+          end
         end
       end
     end
@@ -1309,7 +1393,7 @@ local function searchNodes(req)
         text = text .. " " .. line:lower()
       end
     end
-    if id and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and text:find(q, 1, true) then
+    if id and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and node.type ~= "OnlyImage" and text:find(q, 1, true) then
       hits[#hits + 1] = {
         id = id, name = name, type = node.type,
         ascendancy = node.ascendancyName or nil,
@@ -1355,13 +1439,27 @@ local function nodePath(req)
     local nextCur = {}
     for _, id in ipairs(cur) do
       local node = tree.nodes[id] or tree.nodes[tostring(id)]
-      for _, c in ipairs((node and node.connections) or {}) do
-        local other = tonumber(c.id)
-        if other and not seen[other] then
-          seen[other] = true
-          parent[other] = id
-          if spec.allocNodes[other] then cost[other] = spent; nextCur[#nextCur + 1] = other
-          else cost[other] = spent + 1; nxt[#nxt + 1] = other end
+      local links = node and node.linkedId
+      if links then
+        for _, other in ipairs(links) do
+          other = tonumber(other)
+          local on = other and (tree.nodes[other] or tree.nodes[tostring(other)])
+          if other and on and on.type ~= "OnlyImage" and (on.type ~= "ClassStart" or spec.allocNodes[other]) and not seen[other] then
+            seen[other] = true
+            parent[other] = id
+            if spec.allocNodes[other] then cost[other] = spent; nextCur[#nextCur + 1] = other
+            else cost[other] = spent + 1; nxt[#nxt + 1] = other end
+          end
+        end
+      else
+        for _, c in ipairs((node and node.connections) or {}) do
+          local other = tonumber(c.id)
+          if other and not seen[other] then
+            seen[other] = true
+            parent[other] = id
+            if spec.allocNodes[other] then cost[other] = spent; nextCur[#nextCur + 1] = other
+            else cost[other] = spent + 1; nxt[#nxt + 1] = other end
+          end
         end
       end
     end
@@ -1466,20 +1564,23 @@ local function setSkillWeaponSet(req)
     return { ok = false, locked = true, error = "this skill's weapon set comes from the weapon slot it is socketed in" }
   end
   local set1, set2 = req.set1 == true, req.set2 == true
-  if not set1 and not set2 then return { ok = false, error = "a skill has to be usable in at least one weapon set" } end
+  local hasSet3 = req.set3 ~= nil
+  local set3 = hasSet3 and (req.set3 == true) or g.set3
+  if not set1 and not set2 and not (set3 == true) then return { ok = false, error = "a skill has to be usable in at least one weapon set" } end
   local found = { id = id, label = g.displayLabel or g.label, set1 = g.set1 == true, set2 = g.set2 == true }
-  if found.set1 == set1 and found.set2 == set2 then
+  if found.set1 == set1 and found.set2 == set2 and (not hasSet3 or (g.set3 == true) == set3) then
     local same = saveXml()
     same.unchanged = true
     same.found = found
     return same
   end
   g.set1, g.set2 = set1, set2
+  if hasSet3 then g.set3 = set3 end
   build.buildFlag = true
   build.calcsTab:BuildOutput()
   local r = saveXml()
   r.ok = r.ok ~= false
-  r.skill = { id = id, label = g.displayLabel or g.label, set1 = set1, set2 = set2 }
+  r.skill = { id = id, label = g.displayLabel or g.label, set1 = set1, set2 = set2, set3 = hasSet3 and set3 or nil }
   return r
 end
 
@@ -1499,11 +1600,24 @@ while true do
       end
       -- PoB's XML reader quietly accepts a cut-off export as an empty character
       if not xml:match("</PathOfBuilding2>%s*$") then return { ok = false, error = "That build looks cut off (the export code wasn't copied whole). Copy it again from Path of Building 2." } end
-      if mainObject then mainObject.promptMsg = nil end
-      loadBuildFromXML(xml, req.name or "build")
-      local msg = mainObject and mainObject.promptMsg
+      local mo = mainObj()
+      if mo then
+        mo.promptMsg = nil
+        if mo.main and mo.main.popups then mo.main.popups = {} end
+      end
+      pinnedWeaponSet = nil
+      if GlobalCache and GlobalCache.cachedData and wipeGlobalCache then wipeGlobalCache() end
+      if mo and mo.main and mo.main.SetMode then
+        mo.main:SetMode("BUILD", false, req.name or "build", xml, true)
+        runCallback("OnFrame")
+        if mo.main.modes and mo.main.modes["BUILD"] then build = mo.main.modes["BUILD"] end
+      else
+        loadBuildFromXML(xml, req.name or "build")
+      end
+      wrapInitEnv()
+      local msg = mo and mo.promptMsg
       if msg then
-        mainObject.promptMsg = nil
+        mo.promptMsg = nil
         msg = tostring(msg):gsub("%^%d", ""):gsub("%^x%x%x%x%x%x%x", "")
         return { ok = false, error = "Path of Building couldn't load this build: " .. msg }
       end

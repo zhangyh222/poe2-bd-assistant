@@ -103,8 +103,19 @@ if (fs.existsSync(PC2)) {
   // mod tables stay with the PO catalogs and only the names come from here.
 }
 
+// ---- poe2db 1.0 cache: fill in PoE2 1.0 names missing from PO / PoeCharm2 ----
+let db10 = 0;
+const DB10 = path.join(__dirname, 'cache', 'poe2db-1_0-zh-tw.json');
+if (fs.existsSync(DB10)) {
+  const extra = JSON.parse(fs.readFileSync(DB10, 'utf8'));
+  for (const [en, zh] of Object.entries((extra && extra.names) || {})) {
+    if (!en || !zh || !String(zh).trim() || en === zh) continue;
+    if (!names[en]) { names[en] = String(zh).trim(); db10++; }
+  }
+}
+
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify({ v: 1, source: 'PathOfBuilding-PoE2-i18n (zh_TW)', names, mods }));
 const size = fs.statSync(OUT).size;
-console.log(`names ${Object.keys(names).length}, mods ${Object.keys(mods).length} (${counts.skills} skills / ${counts.passives} passives / ${counts.items} items / ${counts.stats} stats, +${pc2} from PoeCharm2)`);
+console.log(`names ${Object.keys(names).length}, mods ${Object.keys(mods).length} (${counts.skills} skills / ${counts.passives} passives / ${counts.items} items / ${counts.stats} stats, +${pc2} from PoeCharm2, +${db10} from poe2db 1.0)`);
 console.log(`wrote ${OUT} (${(size / 1048576).toFixed(2)} MB)`);

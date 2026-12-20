@@ -15,12 +15,11 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const POB_REPO = 'https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git';
-// No release tag has the per-skill weapon-set support yet (v0.23.1 is the newest
-// 0.x tag), so this pins the dev commit the team reviewed: each skill group keeps
-// set1/set2 in the build XML and GetSocketGroupWeaponSet picks the set to calculate.
+// Official v0.26.0 release commit (full PoE2 1.0 data: TreeData/1_0, Shadow/Duelist,
+// Daggers/Swords/Traps, 1.0 skills/uniques/mods, and per-skill weapon sets).
 // Update together with a run of tools/pob-smoke.js, pob-regression.js, pob-transactions.js
 // and pob-drafts.js against a real build.
-const POB_TAG = process.env.POB_REF || 'bb52d6b368307457eb9c54bb13f1829993d390b1';
+const POB_TAG = process.env.POB_REF || '3d6df1a6600976d50131baa5698e606f31e51db5';
 const ROOT = path.join(__dirname, '..');
 const DEST = path.join(ROOT, 'vendor', 'pob');
 const STAMP = path.join(DEST, '.pob-version');
@@ -52,7 +51,7 @@ function fetchPob() {
   run('git', ['-C', DEST, 'remote', 'add', 'origin', POB_REPO]);
   run('git', ['-C', DEST, 'sparse-checkout', 'set', '--no-cone',
     '/src/**/*.lua', '/src/**/*.json', '!/src/Export/',
-    '/runtime/lua/', '/runtime/lua51.dll', '/runtime/lua-utf8.dll', '/runtime/vcruntime140.dll',
+    '/runtime/lua/', '/runtime/lua51.dll', '/runtime/lua-utf8.dll', '/runtime/zlib1.dll', '/runtime/vcruntime140.dll',
     '/LICENSE.md', '/manifest.xml']);
   run('git', ['-C', DEST, 'fetch', '--quiet', '--depth', '1', 'origin', POB_TAG]);
   run('git', ['-C', DEST, 'checkout', '--quiet', 'FETCH_HEAD']);

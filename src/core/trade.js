@@ -46,6 +46,7 @@ const CATEGORY_FALLBACK = {
   'staves': 'weapon.staff', 'two hand swords': 'weapon.twosword', 'two hand axes': 'weapon.twoaxe', 'two hand maces': 'weapon.twomace',
   'one hand swords': 'weapon.onesword', 'spears': 'weapon.spear', 'flails': 'weapon.flail', 'one hand axes': 'weapon.oneaxe',
   'one hand maces': 'weapon.onemace', 'sceptres': 'weapon.sceptre', 'wands': 'weapon.wand', 'daggers': 'weapon.dagger', 'claws': 'weapon.claw',
+  'traps': 'weapon.trap',
 };
 
 const { norm } = require('./statnorm');
@@ -99,7 +100,7 @@ function matchStat(key, statIndex, opts) {
 // armour pieces, shields and foci the defence stats (armour, evasion, ES, ward, block) do. On
 // anything else (gloves accuracy/attack speed, quivers, jewellery) the mod is global.
 const ARMOUR_CLASSES = ['helmets', 'body armours', 'gloves', 'boots', 'shields', 'foci', 'bucklers'];
-const WEAPON_CLASS = /\b(mace|sword|axe|bow|crossbow|quarterstaff|quarterstaves|staff|staves|warstaff|warstaves|wand|sceptre|spear|flail|dagger|claw|talisman)s?\b/i;
+const WEAPON_CLASS = /\b(mace|sword|axe|bow|crossbow|quarterstaff|quarterstaves|staff|staves|warstaff|warstaves|wand|sceptre|spear|flail|dagger|claw|talisman|trap)s?\b/i;
 const WEAPON_LOCAL = /Accuracy Rating|Attack Speed|Critical (Hit|Strike) Chance|Culling Strike|^Adds # to # \w+ Damage$|Physical Damage$|Reload Time/i;
 const DEFENCE_LOCAL = /Armour|Evasion|Energy Shield|Runic Ward|\bWard\b|Block/i;
 function itemKind(itemClass) {

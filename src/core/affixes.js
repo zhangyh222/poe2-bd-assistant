@@ -13,7 +13,7 @@
 const { bases, mods } = require('../data/affixes.json');
 
 // Bumped when the inference gets better, so gear saved by an older build is worked out again.
-const VERSION = 3;
+const VERSION = 4;
 
 // "Evasion: 496" used to be kept as a plain info line, which left the base without its
 // evasion tag (and hid every affix that needs it, e.g. "% increased Evasion and Energy Shield").
@@ -107,18 +107,24 @@ function aboveRange(line, ranges) {
 // The affix data carries a tag list per base type; fall back to a slot keyword.
 const CLASS_TAGS = {
   Helmets: ['helmet'], 'Body Armours': ['body_armour'], Gloves: ['gloves'], Boots: ['boots'],
-  Shields: ['shield'], Quivers: ['quiver'], Rings: ['ring'], Amulets: ['amulet'], Belts: ['belt'],
+  Shields: ['shield'], Bucklers: ['buckler', 'shield'], Quivers: ['quiver'], Rings: ['ring'], Amulets: ['amulet'], Belts: ['belt'],
   Jewels: ['jewel'], 'Life Flasks': ['flask'], 'Mana Flasks': ['flask'], Charms: ['charm'],
   Wands: ['wand'], Staves: ['staff'], Quarterstaves: ['warstaff'], Bows: ['bow'],
-  Crossbows: ['crossbow'], Sceptres: ['sceptre'], Spears: ['spear'], Maces: ['mace'],
-  Axes: ['axe'], Swords: ['sword'], Daggers: ['dagger'], Claws: ['claw'], Flails: ['flail'],
+  Crossbows: ['crossbow'], Sceptres: ['sceptre'], Spears: ['spear'],
+  Maces: ['mace'], 'One Hand Maces': ['mace'], 'Two Hand Maces': ['mace'],
+  Axes: ['axe'], 'One Hand Axes': ['axe'], 'Two Hand Axes': ['axe'],
+  Swords: ['sword'], 'One Hand Swords': ['sword'], 'Two Hand Swords': ['sword'],
+  Daggers: ['dagger'], Claws: ['claw'], Flails: ['flail'], Talismans: ['talisman'],
   Foci: ['focus'], Traps: ['trap'],
 };
 
-const ARMOUR_SLOTS = new Set(['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Shields']);
+const ARMOUR_SLOTS = new Set(['Helmets', 'Body Armours', 'Gloves', 'Boots', 'Shields', 'Bucklers']);
 const WEAPON_SLOTS = new Set([
   'Wands', 'Staves', 'Quarterstaves', 'Bows', 'Crossbows', 'Sceptres', 'Spears',
-  'Maces', 'Axes', 'Swords', 'Daggers', 'Claws', 'Flails', 'Traps',
+  'Maces', 'One Hand Maces', 'Two Hand Maces',
+  'Axes', 'One Hand Axes', 'Two Hand Axes',
+  'Swords', 'One Hand Swords', 'Two Hand Swords',
+  'Daggers', 'Claws', 'Flails', 'Talismans', 'Traps',
 ]);
 
 // New league bases ("Expert Visored Helm") aren't in the bundled PoB yet: match the

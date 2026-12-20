@@ -80,3 +80,43 @@ $env:POB_REF='v0.23.1'; node tools/get-pob.js --force
 - `skillWeaponSets`（应用自己的手动设置）**保留但不再生效**（原生字段优先）；旧数据的一次性迁移已做（见下）。
 - `weaponprobe` 死分派仍在（`server.lua` 分派了但函数不存在），未清理。
 - 逐技能双组目前只是"读得到、显示对"；**让用户修改某个技能的组别并写回 XML** 还没做。
+
+---
+
+# PoB 引擎与 1.0 适配升级：dev 提交 → v0.26.0（PoE2 1.0 Conquerors of Wraeclast）
+
+## 版本与依赖拉取
+
+- `tools/get-pob.js`：`POB_TAG` 固定到官方 **`v0.26.0`** 发布提交 **`3d6df1a6600976d50131baa5698e606f31e51db5`**，并在 Windows sparse-checkout 中补齐 `/runtime/zlib1.dll`。
+- 新增 `TreeData/1_0/tree.lua`、Shadow / Duelist（`Infiltrator`、`Master at Arms`、`Knight` 等）、Daggers / One Hand Swords / Two Hand Swords / Traps / Bucklers 及 1.0 技能、传奇与词缀数据。
+
+## 引擎桥接与核心模块改动
+
+- `pob/server.lua`：
+  - 兼容 PoB2 1.0 的 `activeItemSet.weaponSet`（`1` / `2` / `3` 整数替代布尔 `useSecondWeaponSet`）与可选第三武器组 `set3` / `Weapon 1 Set 3` / `Weapon 2 Set 3`（通过 `activeWeaponSet`、`setActiveWeaponSet`、`weaponSlotName` 保持 `weaponSwap` 对上层兼容）。
+  - `load` 兼容 `__mainObject__`，加载前 `wipeGlobalCache()` 并以 `convertBuild = true` 重置状态，清掉上一份试用构筑遗留的装备与旧弹窗。
+  - 新增 `pinnedWeaponSet` + `wrapInitEnv()` 包装 `calcs.initEnv`：用户显式调用 `weaponset` 切换武器组时优先使用指定组别（绕开 PoB2 1.0 主技能锁定单组导致的 `GetSocketGroupWeaponSet()` 回弹），同时保留引擎内部跨组辅助/FullDPS 传入的显式 `override.weaponSet`。
+  - 兼容 `TradeQueryGenerator` 新构造方式（`:TradeQueryGenerator`）。
+  - `passivetree` / `searchNodes` / `nodePath` / `sheet`：过滤 `OnlyImage` 占位节点，使用 `n.dn or n.name`，支持 `allocMode == 3`（`+128` 标记），并以 `node.linkedId` 双向邻接边遍历天赋路线。
+  - `evalItems` 增加 `Trap` 双手卸载副手处理；`PLAYER_KEYS` 补齐 `Guard` / `sharedGuardAbsorb` / `Nightguard` / `ReservedNightguard` / `UnreservedNightguard`；`TIER_KINDS` 补齐 `Prospero's Coin`。
+- 核心解析、交易与词缀（`src/core/` & `src/i18n.js`）：
+  - 新增 `src/core/poe2bases.js`（从 `Data/Bases/{dagger,sword,traptool}.lua` 提取 Daggers / One Hand Swords / Two Hand Swords / Traps 基底索引）。
+  - `slots.js`（补齐 `Traps`、`Fishing Rods` 为双手武器及 `slotForClass`）、`pob.js`、`parser.js`（跳过 `Trap` / `Dagger` / `One Handed Sword` / `Two Handed Sword` / `Talisman` 等裸武器类型行）、`trade.js`（`traps` -> `weapon.trap`）、`affixes.js`（`VERSION = 4`，补充 Bucklers / Talismans / One & Two Hand Swords/Axes/Maces 标签）。
+  - `localize.js` 与 `src/i18n.js`：补充繁简中文装备类型（`陷阱`、`匕首`、`單手劍/单手剑`、`雙手劍/双手剑`、`輕盾/轻盾`）、属性与词缀后缀标签（`已強化` -> `augmented`、`內建`、`符文`、`工藝` 等）、`已聖化`/`Sanctified`、`二次汙染`/`Twice Corrupted`、武器組 3 与 `Nightguard`（`夜衛`/`夜卫`）。
+- 词缀与繁中词库生成工具（`tools/`）：
+  - `tools/make-affix-data.js` 适配 1.0 以 `Metadata/Items/...` 为键的 `Data/Bases/*.lua`：按 `base.name` 聚合并优先非隐藏条目、合并标签，重新生成 `src/data/affixes.json`（1,842 个基底、1,674 条词缀、零 `Metadata/` 键）；`test/affixes.test.js` 同步将退役的 `+5% to Critical Hit Chance` 改为 1.0 武器后缀 `62% increased Critical Hit Chance`。
+  - 新增 `tools/fetch-poe2db-1_0.js` 从 `poe2db.tw` 成对抓取 `/us/` 与 `/tw/` 页面至 `tools/cache/poe2db-1_0-zh-tw.json`，由 `tools/make-zh-tw-data.js` 严格增量补全 `src/data/zh-tw.json`（+1,046 条 1.0 名词，共 11,847 个名称、20,730 条词缀模板，未覆盖任何已有词条），并向 `src/data/keystones-zh-tw.json` 增量补入 17 条 1.0 关键天赋说明（含 `Embrace the Night` / `Nightguard`）。
+
+## 1.0 验证（全部实跑通过）
+
+| 项目 | 结果 |
+|---|---|
+| `npm test` | 15 个测试套件全部通过 |
+| `node --test test/*.test.js` | 203 项全过（含新增 `test/poe2-1_0.test.js`） |
+| `node tools/pob-smoke.js` | 通过（`PoB 0.26.0`，冷抗 -50 → -20） |
+| `node tools/pob-regression.js` | 通过（基线、双武器组切换、缓存、`weaponSwap`、零 DPS） |
+| `node tools/pob-transactions.js` | 通过（独占租约、部分失败恢复、取消恢复、过期队列拒绝） |
+| `node tools/pob-drafts.js` | 通过（set1 -50、set2 -20、restored -50，`PoB 0.26.0+3d6df1a`） |
+| `node tools/affix-tiers.js` | 通过（580 组、2,672 阶词缀） |
+| `node tools/pob-1_0-check.js` | 通过（Shadow/Infiltrator 陷阱 DPS=77、Duelist/Master at Arms 武器组切换 -50→-5、Monk/Acolyte of Chayula `Nightguard`=950、`1_0` 天赋树 4,987 节点/5,696 边、中英文 `evalItems` 与 `savexml` 往返） |
+

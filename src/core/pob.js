@@ -39,21 +39,26 @@ const SLOT_CLASS = {
   'Ring 1': 'Rings', 'Ring 2': 'Rings', 'Life Flask': 'Life Flasks', 'Mana Flask': 'Mana Flasks',
   'Charm 1': 'Charms', 'Charm 2': 'Charms', 'Charm 3': 'Charms',
 };
+const { newWeaponClass } = require('./poe2bases');
 const WEAPON_CLASSES = [
   [/sceptre/i, 'Sceptres'], [/wand/i, 'Wands'], [/quarterstaff|warstaff/i, 'Quarterstaves'], [/staff/i, 'Staves'],
   [/crossbow/i, 'Crossbows'], [/bow/i, 'Bows'], [/spear/i, 'Spears'], [/flail/i, 'Flails'], [/dagger/i, 'Daggers'],
-  [/claw/i, 'Claws'], [/talisman/i, 'Talismans'], [/focus/i, 'Foci'], [/buckler/i, 'Bucklers'], [/quiver/i, 'Quivers'],
+  [/claw/i, 'Claws'], [/talisman/i, 'Talismans'], [/\btrap\b/i, 'Traps'], [/focus/i, 'Foci'], [/buckler/i, 'Bucklers'], [/quiver/i, 'Quivers'],
   [/shield|targe/i, 'Shields'], [/maul|great/i, 'Two Hand Maces'], [/mace|club/i, 'One Hand Maces'], [/axe/i, 'One Hand Axes'], [/sword/i, 'One Hand Swords'],
 ];
 
 function itemClassFor(slot, base) {
   if (SLOT_CLASS[slot]) return SLOT_CLASS[slot];
   if (/^Jewel/.test(slot)) return 'Jewels';
+  const known = newWeaponClass(base);
+  if (known) return known;
   for (const [re, cls] of WEAPON_CLASSES) if (re.test(base || '')) return cls;
   return /Offhand/.test(slot) ? 'Foci' : 'Sceptres';
 }
 
 const META = /^(Unique ID|Item Level|Quality|Sockets|LevelReq|Level Req|Implicits|Radius|Limited to|Crafted|Prefix|Suffix|Selected Variant|Has Alt Variant|Variant|League|Catalyst|CatalystQuality|Rune|Source|Talisman Tier|Requires|Evasion ?Rating ?Base ?Percentile|\w+BasePercentile|Cluster Jewel|Influence|Item Class|Spirit Base|Armour Base|Energy Shield Base|Evasion Base)\b/i;
+const isMetaLine = (l) => META.test(l) && /:/.test(l);
+const BASE_PROP = /^(Armour|Evasion(?: Rating)?|Energy Shield|Spirit|Runic Ward|Ward|Physical Damage|Elemental Damage|Fire Damage|Cold Damage|Lightning Damage|Chaos Damage|Attacks per Second|Critical Hit Chance|Block Chance|Reload Time):\s*[\d.]/i;
 const TAGS = { crafted: 'crafted', fractured: 'fractured', desecrated: 'desecrated', enchant: 'enchant', rune: 'rune', implicit: 'implicit', mutated: 'mutated' };
 
 // One PoB item -> game-style item text
@@ -65,25 +70,28 @@ function convertItem(raw, slot) {
   rarity = rarity.charAt(0).toUpperCase() + rarity.slice(1).toLowerCase();
   const names = [];
   const twoNames = /rare|unique/i.test(rarity);
-  while (i < lines.length && names.length < (twoNames ? 2 : 1) && !META.test(lines[i]) && !/^\{/.test(lines[i])) names.push(lines[i++]);
+  while (i < lines.length && names.length < (twoNames ? 2 : 1) && !isMetaLine(lines[i]) && !BASE_PROP.test(lines[i]) && !/^\{/.test(lines[i])) names.push(lines[i++]);
   const name = names[0] || 'Unknown';
   const base = names[1] || names[0] || '';
-  let ilvl = null; let implicitCount = 0; let corrupted = false;
-  const props = []; const implicits = []; const mods = [];
+  let ilvl = null; let implicitCount = 0;
+  const props = []; const implicits = []; const mods = []; const flags = [];
   for (; i < lines.length; i++) {
     const l = lines[i];
     let m;
     if ((m = l.match(/^Item Level:\s*(\d+)/i))) { ilvl = m[1]; continue; }
     if ((m = l.match(/^Implicits:\s*(\d+)/i))) { implicitCount = Number(m[1]); continue; }
-    if (/^(Armour|Evasion Rating|Energy Shield|Spirit|Runic Ward|Physical Damage|Attacks per Second|Critical Hit Chance|Block Chance):\s*[\d.]/i.test(l)) { props.push(l); continue; }
-    if (/^Corrupted$/i.test(l)) { corrupted = true; continue; }
-    if (META.test(l) && /:/.test(l)) continue;
+    if (BASE_PROP.test(l)) { props.push(l); continue; }
+    if (/^(Corrupted|Sanctified|Twice Corrupted)$/i.test(l)) {
+      flags.push(/^twice/i.test(l) ? 'Twice Corrupted' : /^sanctified/i.test(l) ? 'Sanctified' : 'Corrupted');
+      continue;
+    }
+    if (isMetaLine(l)) continue;
     // mod line: strip PoB's {tags} and keep the ones that matter
     let tag = ''; let range = 0.5;
     let text = l.replace(/\{([^}]*)\}/g, (all, inner) => {
       const k = inner.split(':')[0].trim().toLowerCase();
       if (k === 'range') { const r = Number(inner.split(':')[1]); if (Number.isFinite(r)) range = r; }
-      if (TAGS[k] && !tag) tag = TAGS[k];
+      if (TAGS[k] && (!tag || (tag === 'enchant' && TAGS[k] === 'rune'))) tag = TAGS[k];
       return '';
     }).trim();
     if (!text) continue;
@@ -108,7 +116,7 @@ function convertItem(raw, slot) {
   if (ilvl) blocks.push(`Item Level: ${ilvl}`);
   if (implicits.length) blocks.push(implicits.join('\n'));
   if (mods.length) blocks.push(mods.join('\n'));
-  if (corrupted) blocks.push('Corrupted');
+  if (flags.length) blocks.push(flags.join('\n'));
   return { text: blocks.join('\n--------\n'), hasBase: props.length > 0 };
 }
 
@@ -176,4 +184,4 @@ function pobbinRawUrl(input) {
   return m ? `https://pobb.in/${m[1]}/raw` : null;
 }
 
-module.exports = { decodeCode, parsePob, convertItem, pobbinRawUrl, SLOT_MAP };
+module.exports = { decodeCode, parsePob, convertItem, pobbinRawUrl, SLOT_MAP, itemClassFor };

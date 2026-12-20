@@ -53,6 +53,11 @@ const CLASS_ZH = {
   爪: 'Claws',
   連枷: 'Flails',
   節杖: 'Quarterstaves',
+  細杖: 'Quarterstaves',
+  陷阱: 'Traps',
+  魔符: 'Talismans',
+  護身符: 'Talismans',
+  輕盾: 'Bucklers',
   頭部: 'Helmets',
   頭盔: 'Helmets',
   胸甲: 'Body Armours',
@@ -63,6 +68,7 @@ const CLASS_ZH = {
   項鍊: 'Amulets',
   戒指: 'Rings',
   盾: 'Shields',
+  盾牌: 'Shields',
   法器: 'Foci',
   箭袋: 'Quivers',
   珠寶: 'Jewels',
@@ -72,6 +78,7 @@ const CLASS_ZH = {
   // simplified spellings, for a client set to 简体中文
   头盔: 'Helmets',
   头部: 'Helmets',
+  身体护甲: 'Body Armours',
   腰带: 'Belts',
   项链: 'Amulets',
   护符: 'Charms',
@@ -86,6 +93,10 @@ const CLASS_ZH = {
   长杖: 'Staves',
   长矛: 'Spears',
   节杖: 'Quarterstaves',
+  细杖: 'Quarterstaves',
+  轻盾: 'Bucklers',
+  护身符: 'Talismans',
+  连枷: 'Flails',
   生命药剂: 'Life Flasks',
   魔力药剂: 'Mana Flasks',
 };
@@ -100,6 +111,11 @@ const FLAG = {
   已複製: 'Mirrored',
   已复制: 'Mirrored',
   無法修改: 'Unmodifiable',
+  无法修改: 'Unmodifiable',
+  已聖化: 'Sanctified',
+  已圣化: 'Sanctified',
+  二次汙染: 'Twice Corrupted',
+  二次污染: 'Twice Corrupted',
 };
 
 // ---- the catalogs, indexed the other way round ----
@@ -206,6 +222,54 @@ function grantsSkill(value) {
   return `Level ${m[1]} ${translateName(m[2])}`;
 }
 
+const WEAPON_TYPE_ZH = {
+  陷阱: 'Trap',
+  匕首: 'Dagger',
+  單手劍: 'One Handed Sword', 单手剑: 'One Handed Sword',
+  雙手劍: 'Two Handed Sword', 双手剑: 'Two Handed Sword',
+  單手斧: 'One Handed Axe', 单手斧: 'One Handed Axe',
+  雙手斧: 'Two Handed Axe', 双手斧: 'Two Handed Axe',
+  單手錘: 'One Handed Mace', 单手锤: 'One Handed Mace',
+  雙手錘: 'Two Handed Mace', 双手锤: 'Two Handed Mace',
+  弓: 'Bow',
+  十字弓: 'Crossbow',
+  法杖: 'Wand',
+  權杖: 'Sceptre', 权杖: 'Sceptre',
+  長杖: 'Staff', 长杖: 'Staff',
+  節杖: 'Quarterstaff', 节杖: 'Quarterstaff', 細杖: 'Quarterstaff', 细杖: 'Quarterstaff',
+  長矛: 'Spear', 长矛: 'Spear',
+  連枷: 'Flail', 连枷: 'Flail',
+  魔符: 'Talisman', 護身符: 'Talisman', 护身符: 'Talisman',
+  爪: 'Claw',
+};
+
+const PROP_ZH = {
+  護甲: 'Armour', 护甲: 'Armour',
+  閃避值: 'Evasion Rating', 闪避值: 'Evasion Rating', 閃避: 'Evasion Rating', 闪避: 'Evasion Rating',
+  能量護盾: 'Energy Shield', 能量护盾: 'Energy Shield',
+  格擋機率: 'Block Chance', 格挡几率: 'Block Chance',
+  精魂: 'Spirit',
+  物理傷害: 'Physical Damage', 物理伤害: 'Physical Damage',
+  元素傷害: 'Elemental Damage', 元素伤害: 'Elemental Damage',
+  火焰傷害: 'Fire Damage', 火焰伤害: 'Fire Damage',
+  冰冷傷害: 'Cold Damage', 冰冷伤害: 'Cold Damage',
+  閃電傷害: 'Lightning Damage', 闪电伤害: 'Lightning Damage',
+  混沌傷害: 'Chaos Damage', 混沌伤害: 'Chaos Damage',
+  暴擊機率: 'Critical Hit Chance', 暴击几率: 'Critical Hit Chance',
+  每秒攻擊次數: 'Attacks per Second', 每秒攻击次数: 'Attacks per Second',
+  裝填時間: 'Reload Time', 装填时间: 'Reload Time',
+};
+
+const MOD_TAG_ZH = {
+  內建: 'implicit', 固有: 'implicit',
+  符文: 'rune',
+  附魔: 'enchant',
+  工藝: 'crafted', 已工藝: 'crafted', 工艺: 'crafted', 已工艺: 'crafted',
+  裂界: 'fractured', 破裂: 'fractured',
+  褻瀆: 'desecrated', 亵渎: 'desecrated',
+  已強化: 'augmented', 已强化: 'augmented',
+};
+
 // The whole clipboard text, in English. Returns null when it isn't a Chinese item copy.
 function toEnglish(raw) {
   if (typeof raw !== 'string') return null;
@@ -236,15 +300,17 @@ function toEnglish(raw) {
       out.push(d || line);
       continue;
     }
+    if (WEAPON_TYPE_ZH[line]) { out.push(WEAPON_TYPE_ZH[line]); continue; }
     const prop = line.match(/^([^:：]+)\s*[:：]\s*(.*)$/);
     if (prop) {
       const key = prop[1].trim();
-      const value = prop[2].trim();
+      const value = prop[2].trim().replace(/\s*[（(](?:已強化|已强化)[）)]/g, ' (augmented)').trim();
       if (/^(需求|需求)$/.test(key)) { out.push(`Requires: ${requirements(value)}`); continue; }
       if (/^插槽$/.test(key)) { out.push(`Sockets: ${value}`); continue; }
       if (/^(物品等級|物品等级)$/.test(key)) { out.push(`Item Level: ${value}`); continue; }
       if (/^品質$|^品质$/.test(key)) { out.push(`Quality: ${value}`); continue; }
       if (/^賦予技能$|^赋予技能$/.test(key)) { out.push(`Grants Skill: ${grantsSkill(value)}`); continue; }
+      if (PROP_ZH[key]) { out.push(`${PROP_ZH[key]}: ${value}`); continue; }
       if (/^(經驗值|经验值|堆疊數量|堆叠数量)$/.test(key)) { out.push(`${key}: ${value}`); continue; }
     }
     if (FLAG[line]) { out.push(FLAG[line]); continue; }
@@ -252,10 +318,11 @@ function toEnglish(raw) {
     // a mod: translated when the catalog knows it, otherwise left in Chinese. The trailing
     // "(rune)" / "(implicit)" marker belongs to the mod but not to the sentence, so it is split
     // off before the lookup and put back afterwards.
-    const tag = line.match(/\s*\((implicit|rune|enchant|crafted|fractured|desecrated|augmented)\)\s*$/i);
+    const tag = line.match(/\s*[（(](implicit|rune|enchant|crafted|fractured|desecrated|augmented|內建|固有|符文|附魔|工藝|已工藝|工艺|已工艺|裂界|破裂|褻瀆|亵渎|已強化|已强化)[）)]\s*$/i);
     const body = tag ? line.slice(0, tag.index) : line;
+    const enTag = tag ? (MOD_TAG_ZH[tag[1]] || tag[1].toLowerCase()) : null;
     const english = translateMod(body);
-    out.push(english ? english + (tag ? ` (${tag[1]})` : '') : line);
+    out.push(english ? english + (enTag ? ` (${enTag})` : '') : line);
   }
   return out.join('\n');
 }

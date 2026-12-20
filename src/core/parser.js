@@ -25,6 +25,7 @@ const SKIP_LINE = [
   /^Mirrored$/i, /^Note:/i, /^Rarity:/i, /^Item Class:/i, /^Stack Size:/i,
   /^Waystone Tier:/i, /^Unmodifiable$/i, /^Sanctified$/i, /^Twice Corrupted$/i,
 ];
+const WEAPON_TYPE_LINE = /^(Bow|Claw|Dagger|Rune Dagger|Wand|Sceptre|Staff|Warstaff|Quarterstaff|Crossbow|Spear|Flail|Trap|Talisman|Fishing Rod|Thrusting One Handed Sword|(?:One|Two) Hand(?:ed)? (?:Sword|Axe|Mace))$/i;
 
 // Base properties shown at the top of armour / weapon / shield items.
 const PROPERTY_KEYS = {
@@ -256,6 +257,7 @@ function parseItem(raw) {
         else if (/^(Corrupted|Unidentified|Mirrored|Unmodifiable|Sanctified|Twice Corrupted)$/i.test(clean)) item.lines.push({ text: line, key: null, value: null, tag: 'flag' });
         return;
       }
+      if (WEAPON_TYPE_LINE.test(clean)) { item.lines.push({ text: line, key: null, value: null, tag: 'prop' }); return; }
 
       // "Key: value" property lines
       const prop = clean.match(/^([A-Za-z ]+):\s*(.+)$/);

@@ -47,10 +47,10 @@ const CLASS_TO_SLOT = {
 
 const WEAPON_WORDS = [
   'mace', 'sword', 'axe', 'bow', 'crossbow', 'quarterstave', 'staves', 'stave',
-  'wand', 'sceptre', 'spear', 'flail', 'dagger', 'claw', 'talisman', 'warstave',
+  'wand', 'sceptre', 'spear', 'flail', 'dagger', 'claw', 'talisman', 'warstave', 'trap', 'fishing rod',
 ];
 
-const TWO_HANDED_PREFIXES = ['two hand', 'quarterstaves', 'staves', 'crossbows', 'warstaves', 'talismans'];
+const TWO_HANDED_PREFIXES = ['two hand', 'quarterstaves', 'staves', 'crossbows', 'warstaves', 'talismans', 'fishing rods', 'traps'];
 
 function slotForClass(itemClass) {
   if (!itemClass) return null;

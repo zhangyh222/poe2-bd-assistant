@@ -45,7 +45,7 @@ Item Level: 83
 +1 Suffix Modifier allowed (enchant)
 20% increased Physical Damage (enchant)
 --------
-+5% to Critical Hit Chance
+62% increased Critical Hit Chance
 254% increased Physical Damage
 +186 to Accuracy Rating
 +25% to Critical Damage Bonus

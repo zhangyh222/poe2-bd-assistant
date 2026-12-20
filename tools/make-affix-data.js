@@ -91,15 +91,33 @@ function parseTableFile(file) {
 }
 
 // ---------- bases: name -> slot type + tags ----------
-const bases = {};
-for (const file of fs.readdirSync(path.join(DATA, 'Bases'))) {
+const candidates = new Map();
+for (const file of fs.readdirSync(path.join(DATA, 'Bases')).sort()) {
   if (!file.endsWith('.lua')) continue;
   const table = parseTableFile(path.join(DATA, 'Bases', file));
-  for (const [name, base] of Object.entries(table)) {
+  for (const [key, base] of Object.entries(table)) {
     if (!base || typeof base !== 'object' || !base.type) continue;
+    const displayName = base.name || key;
     const tags = Object.keys(base.tags || {}).filter((k) => base.tags[k]);
-    bases[name] = { type: base.type, tags };
+    const entry = {
+      type: base.type,
+      hidden: !!base.hidden,
+      level: Number(base.req && base.req.level) || 0,
+      tags,
+    };
+    if (!candidates.has(displayName)) candidates.set(displayName, []);
+    candidates.get(displayName).push(entry);
   }
+}
+const bases = {};
+for (const [displayName, entries] of candidates) {
+  const visible = entries.filter((e) => !e.hidden);
+  const chosen = visible.length ? visible : entries;
+  let primary = chosen[0];
+  for (const e of chosen) if (e.level < primary.level) primary = e;
+  const tagSet = new Set();
+  for (const e of chosen) for (const t of e.tags) tagSet.add(t);
+  bases[displayName] = { type: primary.type, tags: [...tagSet] };
 }
 
 // ---------- mods: prefix/suffix with the bases they can spawn on ----------
