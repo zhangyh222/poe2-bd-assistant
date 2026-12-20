@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.0 - 2026-12-20
+- **Path of Exile 2 1.0 (*Conquerors of Wraeclast*) support:**
+  - Upgraded the bundled Path of Building (PoE2) engine to `v0.26.0` (`3d6df1a`) with full `TreeData/1_0` passive tree support, `Shadow` / `Duelist` classes and ascendancies (`Infiltrator`, `Master at Arms`, `Knight`), Nightguard/Ward stats, and `Daggers` / `One Hand Swords` / `Two Hand Swords` / `Traps` / `Bucklers` item classes and affix tiers.
+  - Updated Traditional Chinese dictionaries (`src/data/zh-tw.json`, `src/data/keystones-zh-tw.json`) additively with PoE2 1.0 classes, bases, skills, uniques, Nightguard keystones, and ascendancy variant options (verified against Jungroan's 1.0 Chayula build, including `Engulf in Darkness` → `沒於影中`, `Grasp of Darkness` → `黑暗抓握`, and `Weaving Fire` → `編織火焰`).
+  - Added `test/poe2-1_0.test.js` and `tools/pob-1_0-check.js` for 1.0 compatibility and regression coverage (also included in `npm test`).
+- **PoB item converter fixes (`src/core/pob.js`):**
+  - `Rune`-prefixed rare item names (e.g. `Rune Quill`, `Rune Horn`) are no longer treated as metadata lines.
+  - Added parsing for `Evasion:`, `Runic Ward:`, `Ward:`, elemental/chaos base damage properties, and `Reload Time:`.
+  - Preserved `Sanctified` and `Twice Corrupted` flags and prioritized `{rune}` over `{enchant}` when both tags appear on socketed runes.
+- **Release metadata:** updated GitHub publish and release repository references to `zhangyh222/poe2-bd-assistant` (keeping the package `name` unchanged to preserve existing user data).
+
 ## 0.5.0 - 2026-11-04
 - **Items come in from the game now.** The trade-search page (*Gear query*) and the *Builds* page are off the tab bar: copying an item in game (Ctrl+C, or the hotkey) and pasting it into *换装测试* is the way in — it compares the item with what you wear and only replaces it when you press *替换这件装备*. The code behind both pages is still there, ready to be switched back on.
 - **Passive tree:**

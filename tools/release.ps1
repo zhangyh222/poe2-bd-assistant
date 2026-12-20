@@ -15,8 +15,8 @@ param(
   [string]$Version = '',
   [switch]$Yes,
   [switch]$NoWait,
-  [string]$Remote = 'https://github.com/zhangyh222/poe2-upgrade-checker-zh-tw.git',
-  [string]$Repo = 'zhangyh222/poe2-upgrade-checker-zh-tw',
+  [string]$Remote = 'https://github.com/zhangyh222/poe2-bd-assistant.git',
+  [string]$Repo = 'zhangyh222/poe2-bd-assistant',
   [string]$ApiBase = 'https://api.github.com',
   [int]$PollSeconds = 30,
   [int]$TimeoutMinutes = 25
