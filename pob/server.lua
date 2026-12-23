@@ -206,6 +206,45 @@ local function equip(list)
   return done
 end
 
+-- Pale Sovereign's Demand: expand each "Grants <name> Affinity" line using PoB2's own
+-- equipped-item tag count (env.itemModDB.multipliers["AffinityItem" .. tag]) and tiers.
+local function jewelAffinities(jewel)
+  if not (jewel and data and data.affinities) then return nil end
+  local tab = build and build.calcsTab
+  local env = (tab and tab.mainEnv) or (tab and tab.calcsEnv) or {}
+  local mults = (env.itemModDB and env.itemModDB.multipliers) or {}
+  local out = {}
+  for _, set in ipairs({ jewel.implicitModLines or {}, jewel.enchantModLines or {}, jewel.explicitModLines or {}, jewel.runeModLines or {} }) do
+    for _, line in ipairs(set) do
+      local txt = line.line
+      if type(txt) == "string" then
+        local affName = txt:match("^Grants (.+ [Aa]ffinity)$")
+        local aff = affName and data.affinities[affName:lower()] or nil
+        if aff and aff.tag then
+          local count = tonumber(mults["AffinityItem" .. aff.tag]) or 0
+          local tiers = {}
+          for i = 1, #aff do
+            tiers[#tiers + 1] = {
+              tier = i,
+              text = aff[i] ~= "" and aff[i] or nil,
+              active = count >= i,
+            }
+          end
+          out[#out + 1] = {
+            name = affName,
+            line = txt,
+            tag = aff.tag,
+            count = count,
+            max = #aff,
+            tiers = tiers,
+          }
+        end
+      end
+    end
+  end
+  return #out > 0 and out or nil
+end
+
 -- your allocated jewel sockets on the passive tree, in PoB's order ("Socket #1"…), with what's in them
 local function jewelSockets()
   local list = {}
@@ -237,6 +276,7 @@ local function jewelSockets()
           jewel = jewel and (jewel.title or jewel.name) or nil,
           baseType = jewel and jewel.baseName or nil,
           mods = mods,
+          affinities = jewel and jewelAffinities(jewel) or nil,
         }
       end
     end
@@ -650,6 +690,7 @@ local function treeJewels()
           allocated = build.spec.allocNodes[nodeId] and true or false,
           name = jewel.title or jewel.name, baseType = jewel.baseName,
           mods = mods,
+          affinities = jewelAffinities(jewel),
           radiusIndex = idx,
           outer = outer, inner = inner,
           keystone = keyName,

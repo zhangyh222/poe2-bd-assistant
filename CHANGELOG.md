@@ -4,10 +4,11 @@
 - **Path of Building (PoE2) engine upgraded to `v0.27.0` (`fe64d19`):**
   - Supports `Pale Sovereign's Demand` Affinity calculations, `Inspiring Leader` banner elemental resistances, passive tree Quest reward `<VariantOverride>` nodes (`isFreeAllocate`), `Bloodmarked` affix pool (`TIER_KINDS`), Endgame default `-60%` resistance penalty, and 1.0 skill/unique calculation fixes.
   - Updated `pob/server.lua`: `sheet()` excludes `isFreeAllocate` quest nodes from passive point totals; `passivetree()` and `searchNodes()` resolve instantiated `spec.nodes` for variant/quest/switchable nodes (e.g. `Shadewalk` for Shadow).
-  - Updated `tools/pob-regression.js` and `tools/pob-1_0-check.js` to cover `v0.27.0` behavior (`Bloodmarked`, Quest node `30762`, `Pale Sovereign's Demand` Affinity resistance calculation, and ascendancy-granted `Herald of Chayula`).
-- **Traditional Chinese (`zh-TW`) translations:**
-  - Additively translated all 97 `Pale Sovereign's Demand` Affinity modifiers (bare names, `Grants ... Affinity` lines, and the 3 random-grant lines) in `src/data/zh-tw.json` and `tools/cache/poe2db-1_0-zh-tw.json` (+197 entries, verified against `vendor/pob/src/Data/Uniques/jewel.lua`).
-  - Added regression test coverage in `test/poe2-1_0.test.js`.
+  - Updated `tools/pob-regression.js` and `tools/pob-1_0-check.js` to cover `v0.27.0` behavior (`Bloodmarked`, Quest node `30762`, `Pale Sovereign's Demand` Affinity resistance calculation and breakdown, and ascendancy-granted `Herald of Chayula`).
+- **`Pale Sovereign's Demand` Affinity breakdown & Traditional Chinese (`zh-TW`) translations:**
+  - Exposed equipped-item tag counts and per-tier active/inactive bonuses (`env.itemModDB.multipliers["AffinityItem" .. tag]`) in `pob/server.lua` (`jewelAffinities()`, attached to `treeJewels()` and `jewelSockets()`).
+  - Rendered the full Affinity tag-count and tier-by-tier breakdown inside the passive tree jewel hover tooltip (`src/ui/passives.js`, `src/ui/style.css`), and compact `count/max` badges on the Character page (`src/ui/character.js`), with localized tag names in `src/i18n.js` (`zh-TW` / `zh-CN`).
+  - Additively translated all 97 Affinity modifiers (bare names, `Grants ... Affinity` lines, 3 random-grant lines, +197 entries) and all 106 remaining `Affinities.lua` tier-bonus lines (+106 entries, reaching 410/410 coverage) in `src/data/zh-tw.json` and `tools/cache/poe2db-1_0-zh-tw.json`, verified by `test/poe2-1_0.test.js`.
 
 ## 0.6.0 - 2026-12-20
 - **Path of Exile 2 1.0 (*Conquerors of Wraeclast*) support:**

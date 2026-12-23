@@ -360,6 +360,26 @@
     return best && bestD * view.s * view.s <= radius * radius ? best : null;
   }
 
+  function affinityHtml(j) {
+    const list = j.affinities;
+    if (!Array.isArray(list) || !list.length) return '';
+    return list.map((a) => {
+      const title = gn(a.name) || a.name;
+      const tagKey = `tag:${a.tag}`;
+      const tagLabel = t(tagKey) === tagKey ? a.tag.replace(/_/g, ' ') : t(tagKey);
+      const countCls = a.count >= a.max ? ' full' : a.count > 0 ? ' some' : '';
+      const tiers = (a.tiers || []).map((tr) => {
+        const cls = tr.active ? 'on' : 'off';
+        const txt = tr.text ? gt(tr.text) : t('Not parsed by PoB2');
+        return `<div class="pj-aff-tier ${cls}"><span class="pj-aff-num">${tr.tier}</span><span>${esc(txt)}</span></div>`;
+      }).join('');
+      return `<div class="pj-aff">`
+        + `<div class="pj-aff-head"><b>${esc(title)}</b><span class="pj-aff-tag">${esc(t('Affinity tag: {0}', tagLabel))}</span><span class="pj-aff-count${countCls}">${esc(t('{0}/{1} items', a.count, a.max))}</span></div>`
+        + tiers
+        + `</div>`;
+    }).join('');
+  }
+
   // what is socketed in this node, and how far a radius jewel reaches
   function jewelHtml(n) {
     const j = jewelById.get(n.id);
@@ -369,13 +389,16 @@
     // a jewel's size is game text, so it follows the game data's language (Traditional Chinese)
     const tw = (s) => (window.i18n && window.i18n.tIn ? window.i18n.tIn('zh-TW', s) : t(s));
     const radius = j.label ? `<span class="pj-rad">${esc(tw(j.label))}</span>` : '';
-    const mods = (j.mods || []).map((m) => `<div>${esc(gt(m))}</div>`).join('');
+    const affLines = new Set((j.affinities || []).map((a) => a.line));
+    const mods = (j.mods || []).filter((m) => !affLines.has(m)).map((m) => `<div>${esc(gt(m))}</div>`).join('');
+    const affHtml = affinityHtml(j);
     // From Nothing-style jewels reach around a keystone instead of the socket itself
     const note = j.keystone
       ? t('Its radius is drawn around {0}', gn(j.keystone))
       : j.label ? t('Passives inside the ring are the ones this jewel affects') : '';
     return `<div class="pt-jewel"><div class="pj-head"><b>${esc(name)}</b>${base ? `<small>${esc(base)}</small>` : ''}${radius}</div>`
       + (mods ? `<div class="pj-mods">${mods}</div>` : '')
+      + affHtml
       + (j.allocated ? '' : `<div class="pj-note">${esc(t('This socket is not allocated, so the jewel does nothing yet'))}</div>`)
       + (note ? `<div class="pj-note">${esc(note)}</div>` : '')
       + '</div>';

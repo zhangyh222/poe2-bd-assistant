@@ -357,7 +357,7 @@
       return row(t(slot), `${esc(gn(name))}${over.has(POB_SLOT[slot] || slot) ? ` <small>${t('copied in game')}</small>` : it && it.fromPob ? ` <small>${t('from PoB')}</small>` : ''}${g && g.score != null ? ` <span class="gs g-${esc(g.grade)}">${g.score} ${esc(g.grade)}</span>` : ''}${chips ? `<div class="tiers">${chips}</div>` : ''}`);
     })) + (s.sockets && s.sockets.length ? `<h4 class="small">${t('Jewel sockets on your tree')}</h4>${table(s.sockets.map((j) => row(/^Socket #(\d+)$/.test(j.label) ? t('Socket #{0}', j.label.slice(8)) : j.label,
       j.jewel
-        ? `${esc(gn(j.jewel))}${j.baseType && j.baseType !== j.jewel ? ` <small class="dim">${esc(gn(j.baseType))}</small>` : ''}${(j.mods || []).length ? `<div class="dim small jewel-mods">${j.mods.map((m) => esc(gdText(m))).join(' · ')}</div>` : ''}`
+        ? `${esc(gn(j.jewel))}${j.baseType && j.baseType !== j.jewel ? ` <small class="dim">${esc(gn(j.baseType))}</small>` : ''}${(j.mods || []).length ? `<div class="dim small jewel-mods">${j.mods.map((m) => { const aff = (j.affinities || []).find((a) => a.line === m); return aff ? `${esc(gn(aff.name) || aff.name)} <span class="pj-aff-count${aff.count >= aff.max ? ' full' : aff.count > 0 ? ' some' : ''}">${aff.count}/${aff.max}</span>` : esc(gdText(m)); }).join(' · ')}</div>` : ''}`
         : `<span class="neg">${t('empty')}</span>`)))}` : '')
       + '<div class="row"><button class="link" data-goto="gear">' + t('Change gear on My gear →') + '</button></div>');
 

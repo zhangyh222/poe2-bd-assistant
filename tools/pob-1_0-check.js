@@ -318,6 +318,20 @@ Grants Greater Defiance Affinity
   assert.equal(evalPale.multi[0].after.ColdResistTotal - evalPale.before.ColdResistTotal, 12);
   assert.equal(evalPale.multi[0].after.LightningResistTotal - evalPale.before.LightningResistTotal, 12);
 
+  await eng.send({ cmd: 'equip', items: [{ slot: evalPale.multi[0].slot, text: PALE_JEWEL }] });
+  const paleSheet = await eng.sheet();
+  const sock = paleSheet.sockets.find((s) => s.nodeId === 32671);
+  assert.ok(sock && Array.isArray(sock.affinities) && sock.affinities.length === 1, 'sheet().sockets should include Affinity breakdown');
+  assert.equal(sock.affinities[0].tag, 'resistance');
+  assert.equal(sock.affinities[0].count, 1);
+  assert.equal(sock.affinities[0].max, 7);
+  assert.equal(sock.affinities[0].tiers[0].active, true);
+  assert.equal(sock.affinities[0].tiers[1].active, false);
+
+  const paleTree = await eng.send({ cmd: 'passivetree' }, 120000);
+  const tj = paleTree.jewels.find((j) => j.nodeId === 32671);
+  assert.ok(tj && Array.isArray(tj.affinities) && tj.affinities[0].count === 1 && tj.affinities[0].max === 7, 'passivetree().jewels should include Affinity breakdown');
+
   console.log(
     `PoE2 1.0 check OK (PoB ${eng.version()}): ` +
     `Shadow/Infiltrator DPS=${Math.round(shadow.stats.TotalDPS || shadow.stats.CombinedDPS)}, ` +
@@ -325,7 +339,7 @@ Grants Greater Defiance Affinity
     `Chayula Nightguard=${chayula.player.Nightguard}, ` +
     `Bloodmarked=${bloodmarked.count} groups, ` +
     `QuestNode=30762(+5%L,pts=${affSheet.tree.points}), ` +
-    `Affinity=+${paleDelta}% all ele, ` +
+    `Affinity=+${paleDelta}% all ele (${tj.affinities[0].count}/${tj.affinities[0].max}), ` +
     `tree=${tree.nodes.length} nodes/${tree.edges.length} edges`
   );
 })().catch((err) => {

@@ -389,4 +389,13 @@ test('zh-tw dictionary translates Pale Sovereign\'s Demand Affinity modifiers', 
     const missing = lines.filter((line) => translate(zhDict, line) === line);
     assert.deepEqual(missing, [], `untranslated Affinity lines: ${missing.join(', ')}`);
   }
+
+  const affPath = path.join(__dirname, '..', 'vendor', 'pob', 'src', 'Data', 'Affinities.lua');
+  if (fs.existsSync(affPath)) {
+    const src = fs.readFileSync(affPath, 'utf8');
+    const tierLines = [...new Set([...src.matchAll(/^\t\t"([^"]+)",$/gm)].map((m) => m[1]).filter(Boolean))];
+    assert.ok(tierLines.length >= 400);
+    const missingTiers = tierLines.filter((line) => translate(zhDict, line) === line);
+    assert.deepEqual(missingTiers, [], `untranslated Affinity tier lines: ${missingTiers.join(', ')}`);
+  }
 });
