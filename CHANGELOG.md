@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1 - 2026-12-22
+- **Path of Building (PoE2) engine upgraded to `v0.27.0` (`fe64d19`):**
+  - Supports `Pale Sovereign's Demand` Affinity calculations, `Inspiring Leader` banner elemental resistances, passive tree Quest reward `<VariantOverride>` nodes (`isFreeAllocate`), `Bloodmarked` affix pool (`TIER_KINDS`), Endgame default `-60%` resistance penalty, and 1.0 skill/unique calculation fixes.
+  - Updated `pob/server.lua`: `sheet()` excludes `isFreeAllocate` quest nodes from passive point totals; `passivetree()` and `searchNodes()` resolve instantiated `spec.nodes` for variant/quest/switchable nodes (e.g. `Shadewalk` for Shadow).
+  - Updated `tools/pob-regression.js` and `tools/pob-1_0-check.js` to cover `v0.27.0` behavior (`Bloodmarked`, Quest node `30762`, `Pale Sovereign's Demand` Affinity resistance calculation, and ascendancy-granted `Herald of Chayula`).
+- **Traditional Chinese (`zh-TW`) translations:**
+  - Additively translated all 97 `Pale Sovereign's Demand` Affinity modifiers (bare names, `Grants ... Affinity` lines, and the 3 random-grant lines) in `src/data/zh-tw.json` and `tools/cache/poe2db-1_0-zh-tw.json` (+197 entries, verified against `vendor/pob/src/Data/Uniques/jewel.lua`).
+  - Added regression test coverage in `test/poe2-1_0.test.js`.
+
 ## 0.6.0 - 2026-12-20
 - **Path of Exile 2 1.0 (*Conquerors of Wraeclast*) support:**
   - Upgraded the bundled Path of Building (PoE2) engine to `v0.26.0` (`3d6df1a`) with full `TreeData/1_0` passive tree support, `Shadow` / `Duelist` classes and ascendancies (`Infiltrator`, `Master at Arms`, `Knight`), Nightguard/Ward stats, and `Daggers` / `One Hand Swords` / `Two Hand Swords` / `Traps` / `Bucklers` item classes and affix tiers.

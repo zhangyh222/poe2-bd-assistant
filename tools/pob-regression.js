@@ -6,6 +6,7 @@ const shield='Item Class: Shields\nRarity: Rare\nAudit Guard\nSplintered Tower S
 const glove='Item Class: Gloves\nRarity: Rare\nAudit Glove\nVaal Gloves\n--------\nItem Level: 80\n--------\n+10% to Cold Resistance';
 (async()=>{
  await e.loadBuild(xml,[]);
+ const baseCold=(await e.sheet()).stats.ColdResistTotal;
  await e.send({cmd:'equip',items:[{slot:'Weapon 2 Swap',text:shield}]});
  for(const set of [1,2,1]) {
   await e.setWeaponSet(set); const s=await e.sheet();
@@ -17,7 +18,7 @@ const glove='Item Class: Gloves\nRarity: Rare\nAudit Glove\nVaal Gloves\n-------
  }
  await e.setWeaponSet(2);
  await e.send({cmd:'equip',items:[{slot:'Weapon 2',text:shield.replace('+30%','+60%')}]});
- for(const [set,expected] of [[1,10],[2,-20]]) {
+ for(const [set,expected] of [[1,baseCold+60],[2,baseCold+30]]) {
   await e.setWeaponSet(set); assert.equal((await e.sheet()).stats.ColdResistTotal,expected);
  }
  const j=require('../src/core/pobverdict').judge({TotalDPS:0},{TotalDPS:5000});

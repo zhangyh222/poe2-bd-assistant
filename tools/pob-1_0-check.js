@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 
-// Real PoB2 v0.26.0 engine verification against Path of Exile 2 1.0 content:
+// Real PoB2 v0.27.0 engine verification against Path of Exile 2 1.0 content:
 //   - Shadow / Infiltrator (Concussive Trap + Multitrap, Clamping Trap, treeVersion 1_0)
 //   - Duelist / Master at Arms (Commander Sword / Montante, weapon set 1 <-> 2 swap)
 //   - Monk / Acolyte of Chayula (Herald of Chayula, Blade Vortex, Whirling Blades, Cinquedea, Embrace the Night / Nightguard)
 //   - passivetree (>4000 nodes & edges, zero OnlyImage), searchNodes, nodePath
+//   - v0.27.0 Bloodmarked affix tiers and Pale Sovereign's Demand Affinity resistance calculation
 //   - evalItems with both English and Traditional Chinese 1.0 items (via localize.toEnglish)
 //   - savexml round-trip on a 1.0 build
 const assert = require('node:assert/strict');
@@ -55,7 +56,7 @@ const CHAYULA_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <PathOfBuilding2>
   <Build level="85" targetVersion="0_1" className="Monk" ascendClassName="Acolyte of Chayula" mainSocketGroup="1"/>
   <Tree activeSpec="1">
-    <Spec treeVersion="1_0" classInternalId="10" ascendancyInternalId="Monk3" nodes="44683,10364,55342,17248,53960,8975,61196,56045,11604,17088,16387,51741,57821,31765,14793"/>
+    <Spec treeVersion="1_0" classInternalId="10" ascendancyInternalId="Monk3" nodes="44683,10364,55342,17248,53960,8975,61196,56045,11604,17088,16387,51741,57821,31765,14793,74,32771,34817"/>
   </Tree>
   <Skills activeSkillSet="1">
     <SkillSet id="1">
@@ -64,9 +65,6 @@ const CHAYULA_XML = `<?xml version="1.0" encoding="UTF-8"?>
       </Skill>
       <Skill enabled="true" mainActiveSkill="1" set1="true" set2="true">
         <Gem gemId="Metadata/Items/Gems/SkillGemBladeVortex" skillId="BladeVortexPlayer" nameSpec="Blade Vortex" level="20" quality="20" enabled="true" count="1"/>
-      </Skill>
-      <Skill enabled="true" mainActiveSkill="1" set1="true" set2="true">
-        <Gem gemId="Metadata/Items/Gems/SkillGemHeraldOfChayula" skillId="HeraldOfChayulaPlayer" nameSpec="Herald of Chayula" level="20" quality="20" enabled="true" count="1"/>
       </Skill>
     </SkillSet>
   </Skills>
@@ -194,9 +192,9 @@ const DAGGER_ZH = `物品種類: 匕首
   const embraceSearch = await eng.searchNodes('Embrace the Night', 10);
   assert.ok(embraceSearch.ok && embraceSearch.nodes.some((r) => r.name === 'Embrace the Night'));
 
-  const notableSearch = await eng.searchNodes('Step Like Mist', 10);
-  const notable = notableSearch.ok && notableSearch.nodes.find((r) => r.name === 'Step Like Mist');
-  assert.ok(notable && notable.cost > 0, 'searchNodes should compute path cost to Step Like Mist from Shadow start');
+  const notableSearch = await eng.searchNodes('Shadewalk', 10);
+  const notable = notableSearch.ok && notableSearch.nodes.find((r) => r.name === 'Shadewalk');
+  assert.ok(notable && notable.cost > 0, 'searchNodes should compute path cost to Shadewalk from Shadow start');
 
   const pathRes = await eng.nodePath(notable.id);
   assert.ok(pathRes.ok && pathRes.cost > 0 && Array.isArray(pathRes.path) && pathRes.path.length > 0, 'nodePath should find route from Shadow start on 1_0 tree');
@@ -264,11 +262,70 @@ const DAGGER_ZH = `物品種類: 匕首
   assert.equal(roundTrip.ascendancy, 'Acolyte of Chayula');
   assert.equal(roundTrip.player.Nightguard, chayula.player.Nightguard);
 
+  // 4) v0.27.0 features: Bloodmarked affix tiers & Pale Sovereign's Demand Affinity calculation
+  const bloodmarked = await eng.affixTiers('Bloodmarked');
+  assert.ok(bloodmarked.ok && bloodmarked.count > 0, `expected Bloodmarked affix groups > 0, got ${bloodmarked && bloodmarked.count}`);
+
+  const AFFINITY_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="85" targetVersion="0_1" className="Shadow" ascendClassName="Infiltrator" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec treeVersion="1_0" classInternalId="4" ascendancyInternalId="Shadow2" nodes="44683,10364,55342,17248,53960,8975,61196,56045,11604,29408,31888,34300,32671,30762">
+      <Overrides>
+        <VariantOverride nodeId="30762" effectId="24890"/>
+      </Overrides>
+    </Spec>
+  </Tree>
+</PathOfBuilding2>`;
+  const RES_HELM = `Item Class: Helmets
+Rarity: Rare
+Storm Crest
+Iron Crown
+--------
+Item Level: 80
+--------
+{tags:elemental,fire,resistance}+20% to Fire Resistance
+`;
+  const PALE_JEWEL = `Item Class: Jewels
+Rarity: Unique
+Pale Sovereign's Demand
+Diamond
+--------
+Grants Greater Defiance Affinity
+`;
+  await eng.loadBuild(AFFINITY_XML, [{ slot: 'Helmet', text: RES_HELM }]);
+  const affSheet = await eng.sheet();
+  assert.equal(affSheet.tree.points, 12, `expected 12 points to jewel socket 32671 (30762 isFreeAllocate), got ${affSheet.tree.points}`);
+  assert.equal(
+    affSheet.stats.LightningResistTotal - affSheet.stats.ColdResistTotal,
+    5,
+    'expected +5% Lightning Resistance from Quest VariantOverride node 30762'
+  );
+  const affTree = await eng.send({ cmd: 'passivetree' }, 120000);
+  const questNode = affTree.ok && affTree.nodes.find((n) => n[0] === 30762);
+  assert.ok(questNode && questNode[3] === 'Lightning Tattoo of Tawhoa', `expected node 30762 to be Lightning Tattoo of Tawhoa, got ${JSON.stringify(questNode)}`);
+  assert.ok(Array.isArray(questNode[6]) && questNode[6].includes('+5% to Lightning Resistance'), `expected node 30762 stats to include +5% to Lightning Resistance, got ${JSON.stringify(questNode[6])}`);
+  const questSearch = await eng.searchNodes('Lightning Tattoo of Tawhoa', 5);
+  assert.ok(
+    questSearch.ok && questSearch.nodes.some((n) => n.id === 30762 && n.allocated === true),
+    'searchNodes should find allocated Quest VariantOverride node 30762'
+  );
+
+  const [evalPale] = await eng.evalItems([{ slot: 'Jewel', text: PALE_JEWEL }]);
+  assert.ok(evalPale.ok && Array.isArray(evalPale.multi) && evalPale.multi.length > 0, 'evalItems should fit Pale Sovereign\'s Demand in allocated socket');
+  const paleDelta = evalPale.multi[0].after.FireResistTotal - evalPale.before.FireResistTotal;
+  assert.equal(paleDelta, 12, `expected +12% FireResistTotal from Greater Defiance Affinity (1 resistance-tagged item), got ${paleDelta}`);
+  assert.equal(evalPale.multi[0].after.ColdResistTotal - evalPale.before.ColdResistTotal, 12);
+  assert.equal(evalPale.multi[0].after.LightningResistTotal - evalPale.before.LightningResistTotal, 12);
+
   console.log(
     `PoE2 1.0 check OK (PoB ${eng.version()}): ` +
     `Shadow/Infiltrator DPS=${Math.round(shadow.stats.TotalDPS || shadow.stats.CombinedDPS)}, ` +
     `Duelist/MasterAtArms swap=${duelist1.stats.ColdResistTotal}->${duelist2.stats.ColdResistTotal}, ` +
     `Chayula Nightguard=${chayula.player.Nightguard}, ` +
+    `Bloodmarked=${bloodmarked.count} groups, ` +
+    `QuestNode=30762(+5%L,pts=${affSheet.tree.points}), ` +
+    `Affinity=+${paleDelta}% all ele, ` +
     `tree=${tree.nodes.length} nodes/${tree.edges.length} edges`
   );
 })().catch((err) => {

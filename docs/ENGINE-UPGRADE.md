@@ -120,3 +120,36 @@ $env:POB_REF='v0.23.1'; node tools/get-pob.js --force
 | `node tools/affix-tiers.js` | 通过（580 组、2,672 阶词缀） |
 | `node tools/pob-1_0-check.js` | 通过（Shadow/Infiltrator 陷阱 DPS=77、Duelist/Master at Arms 武器组切换 -50→-5、Monk/Acolyte of Chayula `Nightguard`=950、`1_0` 天赋树 4,987 节点/5,696 边、中英文 `evalItems` 与 `savexml` 往返） |
 
+---
+
+# PoB 引擎升级：v0.26.0 → v0.27.0
+
+## 版本与变更概要
+
+- `tools/get-pob.js`：`POB_TAG` 固定到官方 **`v0.27.0`** 发布提交 **`fe64d19f40608af7595d4a737441c7651aa33e2f`**（2026-12-20 发布），并重新拉取 `vendor/pob` 与构建 Linux LuaJIT 运行时。
+- 上游主要变更：`Pale Sovereign's Demand` Affinity 计算（`src/Data/Affinities.lua`）、`Inspiring Leader` 战旗元素抗性、天赋树任务奖励节点（`<VariantOverride>` / `isFreeAllocate`）、1.0 `Bloodmarked` 词缀池（`src/Data/ModBloodmarked.lua`）、默认终局抗性惩罚 `-50% → -60%`，以及多项 1.0 技能/传奇计算修复。
+
+## 代码与校验脚本改动
+
+- `pob/server.lua`：
+  - `sheet()`：计点跳过 `node.isFreeAllocate`，与 `v0.27.0` 的 `PassiveSpec:CountAllocNodes()` 保持一致。
+  - `passivetree()` 与 `searchNodes()`：优先读取构筑实例化节点 `spec.nodes` 的 `dn`、`sd`、`allocMode`（回退到模板节点），正确呈现和搜索任务奖励 `<VariantOverride>`、属性过路点及按职业切换的大点（如 Shadow 下的 `Step Like Mist` → `Shadewalk`）。
+  - `TIER_KINDS`：新增 `Bloodmarked = true`。
+- `tools/pob-regression.js`：改为在 `loadBuild` 后读取 `baseCold` 再校验武器组切换期望值（`baseCold+60` / `baseCold+30`），兼容 `v0.27.0` 默认 `-60%` 终局抗性惩罚。
+- `tools/pob-1_0-check.js`：
+  - `Step Like Mist` 搜索改为 Shadow 实例化名称 `Shadewalk`。
+  - `CHAYULA_XML` 改为点出升华路径 `74,32771,34817`（`Herald of the Dreamer`）由天赋树原生授予 `Herald of Chayula`，移除手动 `<Skill>`。
+  - 新增 `v0.27.0` 检查：`Bloodmarked` 词缀阶、`VariantOverride` 任务节点 `30762`（`Lightning Tattoo of Tawhoa`，`+5%` 闪电抗性、不计入普通天赋点），以及带 `{tags:elemental,fire,resistance}` 装备下 `Pale Sovereign's Demand`（`Greater Defiance Affinity`）`evalItems` 提升 `+12%` 全元素抗性。
+- `node tools/make-affix-data.js`：重新生成校验 `src/data/affixes.json`（`1,842` 基底、`1,674` 词缀、`714 kB`，与 `v0.26.0` 无差异）。
+
+## v0.27.0 验证（全部实跑通过）
+
+| 项目 | 结果 |
+|---|---|
+| `npm test` && `node --test test/*.test.js` | 204/204 通过 |
+| `node tools/pob-smoke.js` | 通过（`PoB 0.27.0`，冷抗 `-60 → -30`） |
+| `node tools/pob-regression.js` | 通过（基线、武器组、缓存、零 DPS） |
+| `node tools/pob-transactions.js` | 通过（独占租约、部分失败恢复、取消恢复、过期队列拒绝） |
+| `node tools/pob-drafts.js` | 通过（`set1 -60, set2 -30, restored -60`，`PoB 0.27.0+fe64d19`） |
+| `node tools/affix-tiers.js` | 通过（580 组、2,672 阶词缀） |
+| `node tools/pob-1_0-check.js` | 通过（`PoB 0.27.0+fe64d19`：Shadow/Infiltrator DPS=77、Duelist/MasterAtArms swap=-60→-15、Chayula Nightguard=950、Bloodmarked=68 groups、QuestNode=30762(+5%L,pts=12)、Affinity=+12% all ele、`1_0` 天赋树 5,009 节点/5,702 边） |

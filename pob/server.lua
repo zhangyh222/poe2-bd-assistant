@@ -417,7 +417,7 @@ local function sheet()
         if node.ascendancyName then
           if t == "Notable" or node.isNotable then asc[#asc + 1] = node.dn end
         else
-          points = points + 1
+          if not node.isFreeAllocate then points = points + 1 end
           if t == "Keystone" then key[#key + 1] = node.dn
           elseif t == "Notable" then notables[#notables + 1] = node.dn end
         end
@@ -683,11 +683,12 @@ local function passivetree()
       if spec.allocNodes[id] or spec.allocNodes[tostring(id)] then flags = flags + 8 end
       if n.isJewelSocket then flags = flags + 16 end
       -- passive points spent per weapon set: 0 = both sets, 1 = set 1, 2 = set 2, 3 = set 3
-      local mode = tonumber((spec.nodes[id] or spec.nodes[tostring(id)] or {}).allocMode) or 0
+      local sn = (spec.nodes and (spec.nodes[id] or spec.nodes[tostring(id)])) or n
+      local mode = tonumber(sn.allocMode) or 0
       if mode == 1 then flags = flags + 32 elseif mode == 2 then flags = flags + 64 elseif mode == 3 then flags = flags + 128 end
       local stats = {}
-      for _, line in ipairs(n.sd or n.stats or {}) do if type(line) == "string" and line ~= "" then stats[#stats + 1] = line end end
-      nodes[#nodes + 1] = { id, n.x, n.y, n.dn or n.name or "", flags, n.ascendancyName or "", stats }
+      for _, line in ipairs(sn.sd or n.sd or n.stats or {}) do if type(line) == "string" and line ~= "" then stats[#stats + 1] = line end end
+      nodes[#nodes + 1] = { id, n.x, n.y, sn.dn or n.dn or n.name or "", flags, n.ascendancyName or "", stats }
       if n.x < minX then minX = n.x end
       if n.y < minY then minY = n.y end
       if n.x > maxX then maxX = n.x end
@@ -1273,7 +1274,7 @@ end
 local TIER_KINDS = {
   Item = true, Flask = true, Charm = true, Jewel = true, IncursionLimb = true,
   ["Prospero's Coin"] = true,
-  Corruption = true, Runes = true, Exclusive = true, Desecrated = true,
+  Corruption = true, Runes = true, Exclusive = true, Desecrated = true, Bloodmarked = true,
 }
 
 local function affixTiers(req)
@@ -1384,10 +1385,11 @@ local function searchNodes(req)
   local hits = {}
   for key, node in pairs(tree.nodes or {}) do
     local id = tonumber(key)
-    local name = node.dn or node.name or ""
+    local sn = (spec.nodes and ((id and spec.nodes[id]) or spec.nodes[tostring(key)])) or node
+    local name = sn.dn or node.dn or node.name or ""
     local text = name:lower()
     local stats = {}
-    for _, line in ipairs(node.sd or {}) do
+    for _, line in ipairs(sn.sd or node.sd or {}) do
       if type(line) == "string" and line ~= "" then
         stats[#stats + 1] = line
         text = text .. " " .. line:lower()
@@ -1399,7 +1401,7 @@ local function searchNodes(req)
         ascendancy = node.ascendancyName or nil,
         allocated = spec.allocNodes[id] and true or false,
         -- 0 = both weapon sets, 1 / 2 = set-only
-        weaponSet = tonumber(node.allocMode) or 0,
+        weaponSet = tonumber(sn.allocMode) or 0,
         cost = cost[id], -- nil: not connected to what is allocated
         stats = stats,
       }

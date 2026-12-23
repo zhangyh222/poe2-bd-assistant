@@ -15,11 +15,12 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const POB_REPO = 'https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git';
-// Official v0.26.0 release commit (full PoE2 1.0 data: TreeData/1_0, Shadow/Duelist,
-// Daggers/Swords/Traps, 1.0 skills/uniques/mods, and per-skill weapon sets).
+// Official v0.27.0 release commit (Pale Sovereign's Demand affinities, Inspiring Leader
+// banner elemental resistances, passive tree Quest reward nodes, 1.0 Bloodmarked mods,
+// and 1.0 unique/calculation fixes).
 // Update together with a run of tools/pob-smoke.js, pob-regression.js, pob-transactions.js
 // and pob-drafts.js against a real build.
-const POB_TAG = process.env.POB_REF || '3d6df1a6600976d50131baa5698e606f31e51db5';
+const POB_TAG = process.env.POB_REF || 'fe64d19f40608af7595d4a737441c7651aa33e2f';
 const ROOT = path.join(__dirname, '..');
 const DEST = path.join(ROOT, 'vendor', 'pob');
 const STAMP = path.join(DEST, '.pob-version');

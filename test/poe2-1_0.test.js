@@ -368,3 +368,25 @@ test('convertItem handles Rune-prefixed items, {enchant}{rune}, Runeforged defen
   assert.equal(translate(zhDict, 'Weaving Fire'), '編織火焰');
 });
 
+test('zh-tw dictionary translates Pale Sovereign\'s Demand Affinity modifiers', () => {
+  assert.equal(translate(zhDict, "Pale Sovereign's Demand"), '蒼白君主的號令');
+  assert.equal(translate(zhDict, 'Grants Lesser Molten Affinity'), '賦予低階熔火親和');
+  assert.equal(translate(zhDict, 'Grants Moderate Infernal Affinity'), '賦予中階煉獄親和');
+  assert.equal(translate(zhDict, 'Grants Greater Defiance Affinity'), '賦予高階抗爭親和');
+  assert.equal(translate(zhDict, 'Lesser Molten Affinity'), '低階熔火親和');
+  assert.equal(translate(zhDict, 'Grants a random Lesser Affinity'), '賦予一個隨機低階親和');
+  assert.equal(translate(zhDict, 'Grants a random Moderate Affinity'), '賦予一個隨機中階親和');
+  assert.equal(translate(zhDict, 'Grants (0-1) random Greater Affinity'), '賦予 (0-1) 個隨機高階親和');
+  assert.equal(zhDict.names['Martial Artist'], '武術家');
+
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const jewelPath = path.join(__dirname, '..', 'vendor', 'pob', 'src', 'Data', 'Uniques', 'jewel.lua');
+  if (fs.existsSync(jewelPath)) {
+    const src = fs.readFileSync(jewelPath, 'utf8');
+    const lines = [...new Set([...src.matchAll(/Grants (?:Lesser|Moderate|Greater) [^"'\r\n]+ Affinity/g)].map((m) => m[0]))];
+    assert.equal(lines.length, 97);
+    const missing = lines.filter((line) => translate(zhDict, line) === line);
+    assert.deepEqual(missing, [], `untranslated Affinity lines: ${missing.join(', ')}`);
+  }
+});
